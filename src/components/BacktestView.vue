@@ -1,6 +1,6 @@
 <script setup>
 import {computed, defineAsyncComponent, onMounted, onUnmounted, reactive, ref, shallowRef, toRaw, watch} from 'vue';
-import {STRATEGIES, COMBINABLE, GRADES, TOTAL, betCount, betLabel, validateConfig, predict} from '../engine.mjs';
+import {CONSTRAINED_HELP, STRATEGIES, COMBINABLE, GRADES, TOTAL, betCount, betLabel, validateConfig, predict} from '../engine.mjs';
 import {backtestOptions, prizeOptions} from '../echarts-options.mjs';
 const EChart = defineAsyncComponent(() => import('./EChart.vue'));
 import {fmt, money, pad, freshSeed, downloadCsv} from '../utils.js';
@@ -13,6 +13,7 @@ const config = reactive({strategy: 'hot100', methods: ['hot100','cold100','zones
 watch(() => config.strategy, (value, previous) => {
   if (value === 'birthday') {config.strategy = previous; emit('birthday');}
 });
+watch(() => [config.strategy,config.type,config.redCount,config.blueCount],()=>{if(config.strategy.startsWith('constrained'))Object.assign(config,{type:'pool',redCount:6,blueCount:1});},{flush:'sync'});
 const result = shallowRef(null);
 const running = ref(false);
 const progress = ref(0);
@@ -114,6 +115,7 @@ onUnmounted(() => worker?.terminate());
 </script>
 
 <template>
+<p v-if="config.strategy.startsWith('constrained')" class="notice-banner">{{ CONSTRAINED_HELP }}</p>
   <main id="backtest" class="tab-panel"><StrategyComparison :draws="draws" :end="config.end" :periods="config.periods" @error="emit('error', $event)" @apply="applyComparison" /><div class="experiment-layout"><aside class="config card"><div class="section-kicker"><span>01</span> 配置你的实验</div><h2>回测设置</h2><form @submit.prevent="run().catch(() => {})">
     <label for="periods">回测期数 <small>截止所选开奖期</small></label><div class="quick-buttons"><button v-for="option in [[100,'100期'],[500,'500期'],[1000,'1000期'],['all','全部可用']]" :key="option[0]" type="button" :class="{selected: config.periods === (option[0] === 'all' ? maxPeriods : option[0])}" @click="choosePeriod(option[0])">{{ option[1] }}</button></div><input id="periods" v-model.number="config.periods" type="number" min="1" :max="maxPeriods" step="1" required aria-label="自定义回测期数" /><label for="end-issue">截止期号</label><select id="end-issue" v-model.number="config.end"><option v-for="(row, index) in draws.slice(config.strategy === 'manual' ? 0 : 500).reverse()" :key="row.issue" :value="draws.length - index">{{ row.issue }} · {{ row.date }}</option></select>
     <label for="strategy">选号方式</label><select id="strategy" v-model="config.strategy"><option v-for="(label, key) in STRATEGIES" :key="key" :value="key">{{ label }}</option><option value="birthday">亲人生日组合 · 填写生日</option></select><fieldset v-if="config.strategy === 'combined'" class="method-picker"><legend>组合规则（至少两种）</legend><label v-for="[key, name] in COMBINABLE" :key="key" class="check-row"><input v-model="config.methods" type="checkbox" :value="key" /><span>{{ name }}</span></label><p class="field-help">每种规则按排名给号码计分，等权相加后取前几名；同分按号码从小到大排序。组合不增加所设注数。</p></fieldset><p class="field-help">{{ help[config.strategy] }}</p>
