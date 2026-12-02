@@ -3,8 +3,8 @@ export const GRADES=['未中奖','一等奖','二等奖','三等奖','四等奖'
 export const STRATEGIES={hot100:'近100期热号',blend:'长短期加权热号',hot30:'近30期热号',hot20:'近20期热号',cold100:'近100期冷号',overdue:'遗漏最长',hotcold:'冷热交替',oddeven:'红球奇偶交替',zones:'红球三区轮选',random:'随机选号',manual:'手动固定号码'};
 STRATEGIES.combined='多选组合';
 export const COMBINABLE = Object.entries(STRATEGIES).filter(([key]) => !['manual','combined'].includes(key));
-export const CONSTRAINED_HELP='固定6红1蓝：加权热号前10取2–3个，与上期重合1–2个；三区各2个。在满足条件的组合中优先减少近3期重复出现次数，再按加权排名择优。蓝球前6内/外分别按加权排名取首位，轮换按历史期数奇偶切换；不是50%命中承诺。';
-Object.assign(STRATEGIES,{constrained:'热号约束6+1 · 蓝球内外轮换',constrainedIn:'热号约束6+1 · 蓝球前6内',constrainedOut:'热号约束6+1 · 蓝球前6外'});
+export const CONSTRAINED_HELP='随机6红1蓝：加权热号前10取2–3个，上期重号1–2个，三区比例不固定。近3期出现次数之和为r时，组合接受权重为1/(1+r)，不硬排除重号。蓝球随机模式以各50%概率选前6内或外，再在组内等概率抽1个；选组概率不代表命中准确率。';
+Object.assign(STRATEGIES,{constrained:'热号约束6+1 · 蓝球内外随机',constrainedIn:'热号约束6+1 · 蓝球前6内',constrainedOut:'热号约束6+1 · 蓝球前6外'});
 export function choose(n,k){if(k<0||n<k||n<0)return 0;k=Math.min(k,n-k);let a=1;for(let i=1;i<=k;i++)a=a*(n-i+1)/i;return Math.round(a);}
 function integer(v,min,max,label){let x=Number(v);if(!Number.isInteger(x)||x<min||x>max)throw new Error(`${label}需要是 ${min}—${max} 之间的整数。`);return x;}
 function numbers(v,len,max,label){if(!Array.isArray(v)||v.length!==len||new Set(v).size!==len||v.some(x=>!Number.isInteger(x)||x<1||x>max))throw new Error(`${label}请选择 ${len} 个不重复的号码（1—${max}）。`);return [...v].sort((a,b)=>a-b);}
@@ -86,17 +86,15 @@ export function predict(data,input){const c=validateConfig(input,data.length,tru
 function constrainedPick(data,t,c){
  const ranks=rankFromHistory(data,t,{...c,strategy:'blend'}),hot=new Set(ranks.red.slice(0,10)),prev=new Set(data[t-1]?.red??[]);
  const recent=Array(34).fill(0);for(const d of data.slice(Math.max(0,t-3),t))for(const n of d.red)recent[n]++;
- let states=new Map([['0,0,0,0,0',{z:[0,0,0],h:0,p:0,score:0,red:[]}]]);
- for(let n=1;n<=33;n++){
-  const zone=Math.floor((n-1)/11),h=Number(hot.has(n)),p=Number(prev.has(n));
-  for(const st of [...states.values()]){
-   if(st.z[zone]>=2||st.h+h>3||st.p+p>2)continue;
-   const z=[...st.z];z[zone]++;const next={z,h:st.h+h,p:st.p+p,score:st.score+recent[n]*1000+ranks.red.indexOf(n),red:[...st.red,n]};
-   const key=[...z,next.h,next.p].join(',');if(!states.has(key)||next.score<states.get(key).score)states.set(key,next);
-  }
+ const random=rng((c.seed^Math.imul(t+1,2654435761))>>>0);
+ let red;
+ for(let attempt=0;attempt<100000;attempt++){
+ const candidate=shuffled(33,random).slice(0,6),h=candidate.filter(n=>hot.has(n)).length,p=candidate.filter(n=>prev.has(n)).length;
+ if(h<2||h>3||p<1||p>2)continue;
+ if(random()<1/(1+candidate.reduce((sum,n)=>sum+recent[n],0))){red=candidate.sort((a,b)=>a-b);break;}
  }
- const best=[...states.values()].filter(s=>s.red.length===6&&s.h>=2&&s.p>=1).sort((a,b)=>a.score-b.score)[0];
- if(!best)throw new Error('该期没有满足红球约束的组合，请选择其他规则。');
- const inside=c.strategy==='constrainedIn'||c.strategy==='constrained'&&t%2===0;
- return {red:best.red,blue:[ranks.blue[inside?0:6]],dan:[],tuo:[]};
+ if(!red)throw new Error('未抽到满足约束的组合，请更换随机编号重试。');
+ const inside=c.strategy==='constrainedIn'||c.strategy==='constrained'&&random()<0.5;
+ const pool=inside?ranks.blue.slice(0,6):ranks.blue.slice(6);
+ return {red,blue:[pool[Math.floor(random()*pool.length)]],dan:[],tuo:[]};
 }
