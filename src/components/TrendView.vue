@@ -3,6 +3,11 @@ import {computed, ref, watch} from 'vue';
 import Balls from './Balls.vue';
 import {trendModel, ticketCount} from '../trend.mjs';
 import '../trend.css';
+import {parsePickText} from '../pick-transfer.mjs';
+const pasteText=ref(''),pasteOpen=ref(false),reading=ref(false);
+function applyPaste(){try{const p=parsePickText(pasteText.value);picks.value[active.value]=p;status.value=`已覆盖选号行 ${active.value+1}`;pasteText.value='';pasteOpen.value=false;}catch(e){status.value=e.message;}}
+async function pasteClipboard(){pasteOpen.value=true;reading.value=true;try{pasteText.value=await navigator.clipboard.readText();status.value='已读取，请核对目标行后点击覆盖。';}catch{status.value='请在输入框粘贴号码，再点击覆盖当前行。';}finally{reading.value=false;}}
+
 const props=defineProps({draws:{type:Array,required:true}});
 const emit=defineEmits(['backtest']);
 const pad=n=>String(n).padStart(2,'0');
@@ -41,8 +46,8 @@ function zones(red){return [0,1,2].map(z=>red.filter(n=>n>z*11&&n<=(z+1)*11).len
   <div id="trend-pick-rows"><div v-for="(p,i) in picks" :key="i" class="tg-row tg-pick" :class="{'is-active':i===active}"><button class="tg-issue" :aria-pressed="i===active" @click="active=i">{{ i===active?'●':'○' }} 选号行 {{ i+1 }}</button><button v-for="c in columns" :key="c.j" class="tg-pick-ball" :class="[c.key,{selected:p[c.key].includes(c.n)}]" :aria-label="`选号行${i+1} ${c.key==='red'?'红球':'蓝球'}${pad(c.n)}`" :aria-pressed="p[c.key].includes(c.n)" @click="pick(i,c)">{{ pad(c.n) }}</button><span class="tg-stat-note">{{ p.red.length }}红 + {{ p.blue.length }}蓝</span></div></div>
   <div v-for="[label,key] in statRows" :key="key" class="tg-row tg-stat"><span class="tg-issue">{{ label }}</span><span v-for="(s,j) in model.stats" :key="j">{{ s[key] }}</span><span class="tg-stat-note">{{ key==='count'?'当前显示区间':'' }}</span></div>
  </div>
- <div class="trend-actions"><button class="secondary" @click="add">＋ 添加选号行</button><button class="secondary" @click="remove">删除当前行</button><button class="secondary" @click="clear">清空当前行</button><button class="secondary" @click="random">随机一注</button><button class="secondary" @click="copy">复制当前行</button><button class="primary" @click="backtest">用当前行回测</button></div>
- <div id="trend-selection" class="card trend-selection"><div><strong>选号行 {{ active+1 }}</strong><p class="field-help">{{ current.red.length }} 个红球 · {{ current.blue.length }} 个蓝球 · {{ tickets ? `${tickets.toLocaleString()} 注 · ¥${(tickets*2).toLocaleString()}`:'至少选择6红 + 1蓝' }}</p></div><Balls :red="current.red" :blue="current.blue" /></div>
+ <div class="trend-actions"><button class="secondary" @click="add">＋ 添加选号行</button><button class="secondary" @click="remove">删除当前行</button><button class="secondary" @click="clear">清空当前行</button><button class="secondary" @click="random">随机一注</button><button class="secondary" @click="copy">复制当前行</button><button class="secondary" :disabled="reading" @click="pasteClipboard">粘贴并覆盖当前行</button><button class="primary" @click="backtest">用当前行回测</button></div>
+ <div v-if="pasteOpen" class="card" style="padding:16px;margin-bottom:16px"><label for="trend-paste">粘贴号码 · 将覆盖选号行 {{active+1}}</label><textarea id="trend-paste" v-model="pasteText" placeholder="红球：01 02 03 04 05 06；蓝球：01" style="width:100%;min-height:80px"></textarea><button class="primary" :disabled="reading" @click="applyPaste">覆盖当前行 {{active+1}}</button> <button class="secondary" @click="pasteOpen=false">取消</button></div><div id="trend-selection" class="card trend-selection"><div><strong>选号行 {{ active+1 }}</strong><p class="field-help">{{ current.red.length }} 个红球 · {{ current.blue.length }} 个蓝球 · {{ tickets ? `${tickets.toLocaleString()} 注 · ¥${(tickets*2).toLocaleString()}`:'至少选择6红 + 1蓝' }}</p></div><Balls :red="current.red" :blue="current.blue" /></div>
  <p id="trend-status" role="status" aria-live="polite">{{ status }}</p><p class="field-help">统计范围为当前显示期数；遗漏从内置历史首期累计，“≥”表示此前是否出现未知。最大遗漏为显示区间内记录到的最大值。选号草稿保存在当前浏览器，最多20行。历史走势不代表下一期概率。</p>
 </main>
 </template>
