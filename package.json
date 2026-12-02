@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node verify.mjs && node verify-trend.mjs && node verify-constrained.mjs",
+    "test": "node verify.mjs && node verify-trend.mjs && node verify-constrained.mjs && node verify-budget.mjs",
     "research": "node scripts/run-research.mjs",
     "multibet": "node scripts/run-multibet.mjs"
   },
@@ -21,5 +21,6 @@
     "vite": "8.3.1"
   }
 }
+
 
 
