@@ -40,3 +40,24 @@
 .tg-cell.tg-divider.tg-link-prev:before{left:-2px}
 .legend-consecutive{width:32px;height:17px;border-radius:9px;background:#fce1e7;border:1px solid #f3b7c4}.legend-consecutive:before,.legend-consecutive:after{top:3px}.legend-consecutive:before{left:3px}.legend-consecutive:after{right:3px}
 .trend-counts .trend-shape-summary{font-size:11px;color:#667b87;border-left:1px solid #d6e2e8;padding-left:9px}@media(max-width:760px){.trend-counts .trend-shape-summary{flex-basis:100%;border:0;padding-left:0}}@media(orientation:landscape) and (max-height:550px){.trend-viewer.is-expanded .trend-shape-summary{display:none}}
+
+/* Expanded mode reserves the viewport for the chart; picking stays in the page. */
+.trend-viewer.is-expanded > .trend-dock,
+.trend-viewer.is-expanded > .trend-dock-tools,
+.trend-viewer.is-expanded > #trend-status,
+.trend-viewer.is-expanded > .card:not(.trend-scroll){display:none}
+.trend-viewer.is-expanded > .trend-scroll{flex:1 1 0;min-height:0;max-height:none}
+.trend-viewer.is-expanded .trend-pattern-legend,
+.trend-viewer.is-expanded .trend-gesture-help{display:none}
+.trend-viewer.is-expanded .trend-view-controls strong{width:auto}
+.trend-viewer.is-expanded .trend-view-controls .primary{min-height:44px}
+@media(orientation:portrait){
+ .trend-viewer.is-expanded.is-landscape{inset:auto;left:100%;top:0;width:100vh;width:100dvh;height:100vw;height:100dvw;transform:rotate(90deg);transform-origin:top left;padding:8px}
+ .trend-viewer.is-expanded.is-landscape .trend-navigator{display:none}
+}
+@media(max-width:760px){
+ .trend-viewer:not(.is-expanded) .trend-touch-picker{max-height:none;overflow:visible}
+ .trend-viewer:not(.is-expanded) .trend-dock{scroll-margin-top:16px}
+ .trend-touch-grid{grid-template-columns:repeat(6,minmax(0,1fr));gap:7px}
+ .trend-touch-grid button{min-height:46px;padding:6px;touch-action:manipulation}
+}
